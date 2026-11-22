@@ -19,6 +19,10 @@
     }
   </div>
 
+  @if (errorMessage()) {
+  <p class="form-error">{{ errorMessage() }}</p>
+}
+
   <div class="category-form-actions">
     <button type="submit" [disabled]="categoryForm().invalid() || categoryForm().submitting()">
       {{ category() ? 'Guardar cambios' : 'Crear categoría' }}

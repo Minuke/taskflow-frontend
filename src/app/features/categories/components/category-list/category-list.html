@@ -1,3 +1,6 @@
+@if (actionError(); as message) {
+  <p class="form-error">{{ message }}</p>
+}
 @if (categoriesStore.isLoading()) {
   <app-skeleton-list [rows]="3"></app-skeleton-list>
 } @else if (categoriesStore.error(); as error) {
@@ -14,7 +17,7 @@
         <a class="stretched-link" [routerLink]="['/categories', category.id]" [attr.aria-label]="'Ver ' + category.name"></a>
         <div class="category-list-item-content">
           <h4>{{ category.name }}</h4>
-          <p class="category-task-count">{{ taskCountFor(category.id) }} tareas</p>
+          <p class="category-task-count">{{ category.taskCount }} tareas tareas</p>
         </div>
         <div class="category-list-item-actions">
           <a class="btn" [routerLink]="['/categories', category.id, 'edit']">Editar</a>

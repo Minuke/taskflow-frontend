@@ -1,6 +1,7 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { FormField, form, maxLength, minLength, required, submit } from '@angular/forms/signals';
 import type { Category } from '@core/models/category.model';
+import type { CategoryPayload } from '@core/models/category-payload.model';
 import { CategoriesStore } from '@core/services/categories-store';
 
 interface CategoryFormModel {
@@ -21,6 +22,7 @@ export class CategoryForm {
   readonly saved = output<void>();
   readonly cancelled = output<void>();
 
+  protected readonly errorMessage = signal<string | null>(null);
   protected readonly model = signal<CategoryFormModel>({ name: '', description: '' });
 
   protected readonly categoryForm = form(this.model, (schema) => {
@@ -33,7 +35,7 @@ export class CategoryForm {
   });
 
   constructor() {
-    // Sincroniza el modelo del formulario cuando cambia el input `category` (entrar/salir de modo edición).
+    // Sincroniza el modelo cuando cambia el input `category` (entrar/salir de modo edición).
     effect(() => {
       const current = this.category();
       this.model.set({
@@ -45,18 +47,26 @@ export class CategoryForm {
 
   protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
+    this.errorMessage.set(null);
 
     await submit(this.categoryForm, async () => {
       const { name, description } = this.model();
-      const trimmedDescription = description.trim();
+      const payload: CategoryPayload = { name, description: description.trim() || null };
       const existing = this.category();
 
-      if (existing) {
-        this.categoriesStore.update(existing.id, name, trimmedDescription || null);
-      } else {
-        this.categoriesStore.create(name, trimmedDescription || null);
-        this.model.set({ name: '', description: '' });
-        this.categoryForm().reset();
+      try {
+        if (existing) {
+          await this.categoriesStore.update(existing.id, payload);
+        } else {
+          await this.categoriesStore.create(payload);
+          this.model.set({ name: '', description: '' });
+          this.categoryForm().reset();
+        }
+      } catch {
+        this.errorMessage.set(
+          'No se ha podido guardar la categoría. Inténtalo de nuevo más tarde.',
+        );
+        return;
       }
 
       this.saved.emit();

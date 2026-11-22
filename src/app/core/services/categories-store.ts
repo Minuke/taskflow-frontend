@@ -1,65 +1,51 @@
-import { computed, inject, Service, signal } from '@angular/core';
-import type { Category } from '@core/models/category.model';
+import { httpResource } from '@angular/common/http';
+import { computed, inject, Service } from '@angular/core';
+import type { CategoryListItem } from '@core/models/category-list-item.model';
+import type { CategoryPayload } from '@core/models/category-payload.model';
 import { AuthStore } from '@core/services/auth-store';
-import { createLoadableState } from '@core/utils/loadable-state.util';
+import { CategoriesApi } from '@core/services/categories-api';
+import { environment } from '@env/environment';
 
 @Service()
 export class CategoriesStore {
   private readonly authStore = inject(AuthStore);
-  private readonly categories = signal<Category[]>([]);
-  private nextId = 1;
+  private readonly categoriesApi = inject(CategoriesApi);
 
-  private readonly loadable = createLoadableState(
-    'No se han podido cargar las categorías. Inténtalo de nuevo.',
+  // Lectura reactiva: solo se pide con sesión iniciada. El backend ya devuelve únicamente
+  // las categorías del usuario autenticado.
+  private readonly categoriesResource = httpResource<CategoryListItem[]>(() =>
+    this.authStore.isAuthenticated() ? `${environment.apiUrl}/categories` : undefined,
   );
-  readonly isLoading = this.loadable.isLoading;
-  readonly error = this.loadable.error;
 
-  readonly userCategories = computed(() => {
-    const userId = this.authStore.user()?.id;
-    if (!userId) {
-      return [];
-    }
-    return this.categories().filter((category) => category.userId === userId);
-  });
+  readonly userCategories = computed(() =>
+    this.categoriesResource.hasValue() ? this.categoriesResource.value() : [],
+  );
 
-  load(options?: { forceError?: boolean }): void {
-    this.loadable.load(options);
+  // Skeleton solo en la carga inicial: durante un reload se mantiene la lista visible.
+  readonly isLoading = computed(() => this.categoriesResource.status() === 'loading');
+
+  readonly error = computed(() =>
+    this.categoriesResource.status() === 'error'
+      ? 'No se han podido cargar las categorías. Inténtalo de nuevo.'
+      : null,
+  );
+
+  reload(): void {
+    this.categoriesResource.reload();
   }
 
-  create(name: string, description: string | null): void {
-    const userId = this.authStore.user()?.id;
-    if (!userId) {
-      throw new Error('NOT_AUTHENTICATED');
-    }
-
-    const newCategory: Category = {
-      id: this.nextId++,
-      name,
-      description,
-      userId,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.categories.update((list) => [...list, newCategory]);
+  async create(payload: CategoryPayload): Promise<void> {
+    await this.categoriesApi.create(payload);
+    this.categoriesResource.reload();
   }
 
-  update(id: number, name: string, description: string | null): void {
-    this.categories.update((list) =>
-      list.map((category) =>
-        category.id === id
-          ? { ...category, name, description, updatedAt: new Date().toISOString() }
-          : category,
-      ),
-    );
+  async update(id: number, payload: CategoryPayload): Promise<void> {
+    await this.categoriesApi.update(id, payload);
+    this.categoriesResource.reload();
   }
 
-  delete(id: number): void {
-    this.categories.update((list) => list.filter((category) => category.id !== id));
-  }
-
-  categoryById(id: number): Category | undefined {
-    return this.userCategories().find((category) => category.id === id);
+  async delete(id: number): Promise<void> {
+    await this.categoriesApi.delete(id);
+    this.categoriesResource.reload();
   }
 }

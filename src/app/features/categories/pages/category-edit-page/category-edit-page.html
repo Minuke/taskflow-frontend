@@ -1,9 +1,17 @@
-@if (category(); as c) {
+@if (categoryResource.hasValue()) {
   <div class="form-panel card">
     <button type="button" class="form-panel-back" (click)="goBack()">← Volver atrás</button>
     <h2>Editar categoría</h2>
-    <app-category-form [category]="c" (saved)="onSaved()" (cancelled)="onCancelled()"></app-category-form>
+    <app-category-form [category]="categoryResource.value()" (saved)="onSaved()" (cancelled)="onCancelled()">
+    </app-category-form>
+  </div>
+} @else if (notFound()) {
+  <p class="empty-state">Esta categoría no existe o no tienes acceso a ella.</p>
+} @else if (categoryResource.error()) {
+  <div class="error-state">
+    <p>No se ha podido cargar la categoría. Inténtalo de nuevo.</p>
+    <button type="button" (click)="categoryResource.reload()">Reintentar</button>
   </div>
 } @else {
-  <p class="empty-state">Esta categoría no existe o no tienes acceso a ella.</p>
+  <app-skeleton-list [rows]="3"></app-skeleton-list>
 }

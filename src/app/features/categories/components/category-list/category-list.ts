@@ -1,8 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Category } from '@core/models/category.model';
+import type { CategoryListItem } from '@core/models/category-list-item.model';
 import { CategoriesStore } from '@core/services/categories-store';
-import { TasksStore } from '@core/services/tasks-store';
 import { ConfirmDialog } from '@shared/components/confirm-dialog/confirm-dialog';
 import { SkeletonList } from '@shared/components/skeleton-list/skeleton-list';
 
@@ -14,23 +13,16 @@ import { SkeletonList } from '@shared/components/skeleton-list/skeleton-list';
 })
 export class CategoryList {
   protected readonly categoriesStore = inject(CategoriesStore);
-  protected readonly tasksStore = inject(TasksStore);
 
-  protected readonly deletingCategory = signal<Category | null>(null);
-
-  constructor() {
-    this.categoriesStore.load();
-  }
+  protected readonly deletingCategory = signal<CategoryListItem | null>(null);
+  protected readonly actionError = signal<string | null>(null);
 
   protected onRetry(): void {
-    this.categoriesStore.load();
+    this.categoriesStore.reload();
   }
 
-  protected taskCountFor(categoryId: number): number {
-    return this.tasksStore.userTasks().filter((task) => task.categoryId === categoryId).length;
-  }
-
-  protected onDeleteRequested(category: Category): void {
+  protected onDeleteRequested(category: CategoryListItem): void {
+    this.actionError.set(null);
     this.deletingCategory.set(category);
   }
 
@@ -38,8 +30,12 @@ export class CategoryList {
     this.deletingCategory.set(null);
   }
 
-  protected onDeleteConfirmed(categoryId: number): void {
-    this.categoriesStore.delete(categoryId);
+  protected async onDeleteConfirmed(categoryId: number): Promise<void> {
     this.deletingCategory.set(null);
+    try {
+      await this.categoriesStore.delete(categoryId);
+    } catch {
+      this.actionError.set('No se ha podido eliminar la categoría. Inténtalo de nuevo más tarde.');
+    }
   }
 }
