@@ -1,17 +1,56 @@
-import type { HttpInterceptorFn } from '@angular/common/http';
+import type { HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthStore } from '@core/services/auth-store';
+import { hasHttpStatus } from '@core/utils/http-error.util';
 import { environment } from '@env/environment';
+import { catchError, from, switchMap, throwError } from 'rxjs';
+
+// Un 401 en estos endpoints NO debe provocar un refresh: credenciales incorrectas
+// (login/registro) o sesión ya caducada (refresh/logout). Evita bucles infinitos.
+const ENDPOINTS_WITHOUT_REFRESH = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+].map((path) => `${environment.apiUrl}${path}`);
+
+function skipsRefresh(url: string): boolean {
+  return ENDPOINTS_WITHOUT_REFRESH.some((endpoint) => url.startsWith(endpoint));
+}
+
+function withApiOptions(req: HttpRequest<unknown>, token: string | null): HttpRequest<unknown> {
+  if (token === null) {
+    return req.clone({ withCredentials: true });
+  }
+  return req.clone({ withCredentials: true, setHeaders: { Authorization: `Bearer ${token}` } });
+}
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(environment.apiUrl)) {
     return next(req);
   }
 
-  const token = inject(AuthStore).accessToken();
-  const apiRequest = token
-    ? req.clone({ withCredentials: true, setHeaders: { Authorization: `Bearer ${token}` } })
-    : req.clone({ withCredentials: true });
+  const authStore = inject(AuthStore);
+  const router = inject(Router);
+  const sentToken = authStore.accessToken();
 
-  return next(apiRequest);
+  return next(withApiOptions(req, sentToken)).pipe(
+    catchError((error: unknown) => {
+      if (!hasHttpStatus(error, 401) || skipsRefresh(req.url)) {
+        return throwError(() => error);
+      }
+
+      return from(authStore.refreshSession(sentToken)).pipe(
+        switchMap((newToken) => {
+          if (newToken === null) {
+            router.navigate(['/login']);
+            return throwError(() => error);
+          }
+          // Un único reintento: si vuelve a fallar con 401, el error llega tal cual al llamador.
+          return next(withApiOptions(req, newToken));
+        }),
+      );
+    }),
+  );
 };

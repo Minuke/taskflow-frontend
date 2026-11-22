@@ -24,6 +24,11 @@ export class AuthApi {
     return firstValueFrom(request$);
   }
 
+  refresh(): Promise<TokenResponse> {
+    // Sin cuerpo: el refresh token viaja en la cookie httpOnly.
+    return firstValueFrom(this.http.post<TokenResponse>(`${this.baseUrl}/refresh`, null));
+  }
+
   logout(): Promise<void> {
     return firstValueFrom(this.http.post<void>(`${this.baseUrl}/logout`, null));
   }
