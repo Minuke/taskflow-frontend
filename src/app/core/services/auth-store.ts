@@ -1,64 +1,42 @@
-import { computed, Service, signal } from '@angular/core';
+import { httpResource } from '@angular/common/http';
+import { computed, inject, Service, signal } from '@angular/core';
+import type { RegisterPayload } from '@core/models/register-payload.model';
 import type { User } from '@core/models/user.model';
-
-interface StoredUser extends User {
-  password: string; // Solo en memoria. En B3 esto lo gestionará el backend con hash (bcrypt), nunca en plano.
-}
+import { AuthApi } from '@core/services/auth-api';
+import { environment } from '@env/environment';
 
 @Service()
 export class AuthStore {
-  private readonly users = signal<StoredUser[]>([
-    {
-      id: 1,
-      name: 'Admin',
-      email: 'admin@taskflow.dev',
-      password: 'Admin1234',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ]);
-  private readonly currentUser = signal<User | null>(null);
+  private readonly authApi = inject(AuthApi);
 
-  readonly user = this.currentUser.asReadonly();
-  readonly isAuthenticated = computed(() => this.currentUser() !== null);
+  private readonly token = signal<string | null>(null);
 
-  register(name: string, email: string, password: string): void {
-    const normalizedEmail = email.trim().toLowerCase();
+  // Lectura reactiva: sin token (undefined) el resource queda inactivo y no hay petición.
+  private readonly userResource = httpResource<User>(() =>
+    this.token() === null ? undefined : `${environment.apiUrl}/auth/me`,
+  );
 
-    if (this.users().some((u) => u.email === normalizedEmail)) {
-      throw new Error('EMAIL_ALREADY_REGISTERED');
+  readonly accessToken = this.token.asReadonly();
+  readonly isAuthenticated = computed(() => this.token() !== null);
+  readonly user = computed(() => (this.userResource.hasValue() ? this.userResource.value() : null));
+
+  async register(payload: RegisterPayload): Promise<void> {
+    const response = await this.authApi.register(payload);
+    this.token.set(response.access_token);
+  }
+
+  async login(email: string, password: string): Promise<void> {
+    const response = await this.authApi.login(email, password);
+    this.token.set(response.access_token);
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await this.authApi.logout();
+    } catch {
+      // Cierre "best effort": si el servidor no responde, la sesión local se cierra igualmente.
+    } finally {
+      this.token.set(null);
     }
-
-    const newUser: StoredUser = {
-      id: this.users().length + 1,
-      name,
-      email: normalizedEmail,
-      password,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.users.update((list) => [...list, newUser]);
-    this.setCurrentUser(newUser);
-  }
-
-  login(email: string, password: string): void {
-    const normalizedEmail = email.trim().toLowerCase();
-    const found = this.users().find((u) => u.email === normalizedEmail && u.password === password);
-
-    if (!found) {
-      throw new Error('INVALID_CREDENTIALS');
-    }
-
-    this.setCurrentUser(found);
-  }
-
-  logout(): void {
-    this.currentUser.set(null);
-  }
-
-  private setCurrentUser(user: StoredUser): void {
-    const { password, ...publicUser } = user;
-    this.currentUser.set(publicUser);
   }
 }

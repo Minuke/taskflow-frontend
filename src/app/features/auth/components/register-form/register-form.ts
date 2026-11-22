@@ -10,6 +10,7 @@ import {
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '@core/services/auth-store';
+import { hasHttpStatus } from '@core/utils/http-error.util';
 
 interface RegisterFormModel {
   name: string;
@@ -66,14 +67,20 @@ export class RegisterForm {
     this.errorMessage.set(null);
 
     await submit(this.registerForm, async () => {
-      const { name, email, password } = this.model();
+      const { name, email, password, confirmPassword } = this.model();
 
       try {
-        this.authStore.register(name, email, password);
-        await this.router.navigate(['/dashboard']);
-      } catch {
-        this.errorMessage.set('Ese email ya está registrado.');
+        await this.authStore.register({ name, email, password, confirmPassword });
+      } catch (error) {
+        this.errorMessage.set(
+          hasHttpStatus(error, 409)
+            ? 'Ese email ya está registrado.'
+            : 'No se ha podido crear la cuenta. Inténtalo de nuevo más tarde.',
+        );
+        return;
       }
+
+      await this.router.navigate(['/dashboard']);
     });
   }
 }

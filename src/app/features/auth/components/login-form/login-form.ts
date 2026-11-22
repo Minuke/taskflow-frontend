@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { email as emailValidator, FormField, form, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '@core/services/auth-store';
+import { hasHttpStatus } from '@core/utils/http-error.util';
 
 interface LoginFormModel {
   email: string;
@@ -39,11 +40,17 @@ export class LoginForm {
       const { email, password } = this.model();
 
       try {
-        this.authStore.login(email, password);
-        await this.router.navigate(['/dashboard']);
-      } catch {
-        this.errorMessage.set('Email o contraseña incorrectos.');
+        await this.authStore.login(email, password);
+      } catch (error) {
+        this.errorMessage.set(
+          hasHttpStatus(error, 401)
+            ? 'Email o contraseña incorrectos.'
+            : 'No se ha podido iniciar sesión. Inténtalo de nuevo más tarde.',
+        );
+        return;
       }
+
+      await this.router.navigate(['/dashboard']);
     });
   }
 }

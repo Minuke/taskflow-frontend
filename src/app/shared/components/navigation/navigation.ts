@@ -35,7 +35,7 @@ export class Navigation {
 
   protected async onLogoutConfirmed(): Promise<void> {
     this.showLogoutConfirm.set(false);
-    this.authStore.logout();
+    await this.authStore.logout();
     await this.router.navigate(['/login']);
   }
 }
