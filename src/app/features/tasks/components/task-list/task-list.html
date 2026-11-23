@@ -22,6 +22,9 @@
   </aside>
 
   <div class="tasks-main">
+    @if (actionError(); as message) {
+  <p class="form-error">{{ message }}</p>
+}
     @if (tasksStore.isLoading()) {
       <app-skeleton-list [rows]="5"></app-skeleton-list>
     } @else if (tasksStore.error(); as error) {

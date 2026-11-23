@@ -1,16 +1,22 @@
 import { Location } from '@angular/common';
+import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Priority } from '@core/models/priority.enum';
+import type { Task } from '@core/models/task.model';
 import { FriendlyDatePipe } from '@core/pipes/friendly-date.pipe';
 import { PriorityLabelPipe } from '@core/pipes/priority-label.pipe';
 import { CategoriesStore } from '@core/services/categories-store';
 import { TasksStore } from '@core/services/tasks-store';
+import { hasHttpStatus } from '@core/utils/http-error.util';
+import { mediaUrl } from '@core/utils/media-url.util';
+import { environment } from '@env/environment';
 import { ConfirmDialog } from '@shared/components/confirm-dialog/confirm-dialog';
+import { SkeletonList } from '@shared/components/skeleton-list/skeleton-list';
 
 @Component({
   selector: 'app-task-detail-page',
-  imports: [RouterLink, PriorityLabelPipe, FriendlyDatePipe, ConfirmDialog],
+  imports: [RouterLink, PriorityLabelPipe, FriendlyDatePipe, ConfirmDialog, SkeletonList],
   templateUrl: './task-detail-page.html',
   styleUrl: './task-detail-page.scss',
 })
@@ -25,14 +31,18 @@ export class TaskDetailPage {
 
   protected readonly Priority = Priority;
   protected readonly showDeleteConfirm = signal(false);
+  protected readonly actionError = signal<string | null>(null);
 
+  protected readonly taskResource = httpResource<Task>(
+    () => `${environment.apiUrl}/tasks/${this.id()}`,
+  );
+
+  protected readonly notFound = computed(() => hasHttpStatus(this.taskResource.error(), 404));
   protected readonly effectiveReturnTo = computed(() => this.returnTo() ?? '/tasks');
 
-  protected readonly task = computed(() => this.tasksStore.taskById(Number(this.id())));
-
   protected readonly categoryName = computed(() => {
-    const categoryId = this.task()?.categoryId ?? null;
-    if (!categoryId) {
+    const categoryId = this.taskResource.hasValue() ? this.taskResource.value().categoryId : null;
+    if (categoryId === null) {
       return 'Sin categoría';
     }
     return (
@@ -41,11 +51,17 @@ export class TaskDetailPage {
     );
   });
 
+  protected readonly imageUrl = computed(() => {
+    const image = this.taskResource.hasValue() ? this.taskResource.value().image : null;
+    return image === null ? null : mediaUrl(image);
+  });
+
   protected goBack(): void {
     this.location.back();
   }
 
   protected onDeleteRequested(): void {
+    this.actionError.set(null);
     this.showDeleteConfirm.set(true);
   }
 
@@ -54,21 +70,24 @@ export class TaskDetailPage {
   }
 
   protected async onDeleteConfirmed(): Promise<void> {
-    const current = this.task();
-    if (!current) {
+    this.showDeleteConfirm.set(false);
+    try {
+      await this.tasksStore.delete(Number(this.id()));
+    } catch {
+      this.actionError.set('No se ha podido eliminar la tarea. Inténtalo de nuevo más tarde.');
       return;
     }
-    this.tasksStore.delete(current.id);
-    this.showDeleteConfirm.set(false);
     await this.router.navigateByUrl(this.effectiveReturnTo());
   }
 
   protected async onComplete(): Promise<void> {
-    const current = this.task();
-    if (!current) {
+    this.actionError.set(null);
+    try {
+      await this.tasksStore.complete(Number(this.id()));
+    } catch {
+      this.actionError.set('No se ha podido completar la tarea. Inténtalo de nuevo más tarde.');
       return;
     }
-    this.tasksStore.complete(current.id);
     await this.router.navigateByUrl(this.effectiveReturnTo());
   }
 }

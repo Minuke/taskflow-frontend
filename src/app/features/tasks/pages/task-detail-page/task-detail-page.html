@@ -1,47 +1,58 @@
-@if (task(); as t) {
-<div class="detail-page card">
-  <button type="button" class="form-panel-back" (click)="goBack()">← Volver atrás</button>
-  <h2>{{ t.title }}</h2>
-  <p class="detail-meta">
-    {{ categoryName() }} · {{ t.priority | priorityLabel }} · {{ t.completed ? 'Completada' : 'Pendiente' }}
-    @if (t.priority === Priority.High && !t.completed) {
-    · <span class="priority-badge">⭐ Prioritaria</span>
-    }
-  </p>
-
-  <div class="detail-section-header">
-    <h3>Acciones</h3>
-    <div class="detail-actions">
-      @if (!t.completed) {
-      <a class="btn btn-sm" [routerLink]="['/tasks', t.id, 'edit']" [queryParams]="{ returnTo: effectiveReturnTo() }">
-        Editar
-      </a>
-      <button type="button" class="btn btn-sm" (click)="onComplete()">Completar</button>
+@if (taskResource.hasValue()) {
+  @let t = taskResource.value();
+  <div class="detail-page card">
+    <button type="button" class="form-panel-back" (click)="goBack()">← Volver atrás</button>
+    <h2>{{ t.title }}</h2>
+    <p class="detail-meta">
+      {{ categoryName() }} · {{ t.priority | priorityLabel }} · {{ t.completed ? 'Completada' : 'Pendiente' }}
+      @if (t.priority === Priority.High && !t.completed) {
+        · <span class="priority-badge">⭐ Prioritaria</span>
       }
-      <button type="button" class="btn-danger btn-sm" (click)="onDeleteRequested()">Eliminar</button>
+    </p>
+
+    @if (actionError(); as message) {
+      <p class="form-error">{{ message }}</p>
+    }
+
+    <div class="detail-section-header">
+      <h3>Acciones</h3>
+      <div class="detail-actions">
+        @if (!t.completed) {
+          <a class="btn btn-sm" [routerLink]="['/tasks', t.id, 'edit']"
+            [queryParams]="{ returnTo: effectiveReturnTo() }">Editar</a>
+          <button type="button" class="btn btn-sm" (click)="onComplete()">Completar</button>
+        }
+        <button type="button" class="btn-danger btn-sm" (click)="onDeleteRequested()">Eliminar</button>
+      </div>
     </div>
+
+    @if (t.dueDate) {
+      <p>Fecha límite: {{ t.dueDate | friendlyDate }}</p>
+    }
+    <p>Horas estimadas: {{ t.estimatedHours }}</p>
+    @if (t.description) {
+      <p>{{ t.description }}</p>
+    }
+    @if (imageUrl(); as url) {
+      <img [src]="url" alt="Imagen de la tarea" class="detail-image" />
+    }
+    <p class="detail-dates">
+      Creada: {{ t.createdAt | friendlyDate }} · Modificada: {{ t.updatedAt | friendlyDate }}
+    </p>
   </div>
 
-  @if (t.dueDate) {
-  <p>Fecha límite: {{ t.dueDate | friendlyDate }}</p>
+  @if (showDeleteConfirm()) {
+    <app-confirm-dialog title="Eliminar tarea" (confirmed)="onDeleteConfirmed()" (cancelled)="onDeleteCancelled()">
+      ¿Seguro que quieres eliminar la tarea <strong>{{ t.title }}</strong>? Esta acción no se puede deshacer.
+    </app-confirm-dialog>
   }
-  <p>Horas estimadas: {{ t.estimatedHours }}</p>
-  @if (t.description) {
-  <p>{{ t.description }}</p>
-  }
-  @if (t.image; as image) {
-  <img [src]="image" alt="Imagen de la tarea" class="detail-image" />
-  }
-  <p class="detail-dates">
-    Creada: {{ t.createdAt | friendlyDate }} · Modificada: {{ t.updatedAt | friendlyDate }}
-  </p>
-</div>
-
-@if (showDeleteConfirm()) {
-<app-confirm-dialog title="Eliminar tarea" (confirmed)="onDeleteConfirmed()" (cancelled)="onDeleteCancelled()">
-  ¿Seguro que quieres eliminar la tarea <strong>{{ t.title }}</strong>? Esta acción no se puede deshacer.
-</app-confirm-dialog>
-}
+} @else if (notFound()) {
+  <p class="empty-state">Esta tarea no existe o no tienes acceso a ella.</p>
+} @else if (taskResource.error()) {
+  <div class="error-state">
+    <p>No se ha podido cargar la tarea. Inténtalo de nuevo.</p>
+    <button type="button" (click)="taskResource.reload()">Reintentar</button>
+  </div>
 } @else {
-<p class="empty-state">Esta tarea no existe o no tienes acceso a ella.</p>
+  <app-skeleton-list [rows]="3"></app-skeleton-list>
 }

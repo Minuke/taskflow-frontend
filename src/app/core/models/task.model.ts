@@ -10,7 +10,6 @@ export interface Task {
   dueDate: string | null;
   image: string | null;
   categoryId: number | null;
-  userId: number;
   createdAt: string;
   updatedAt: string;
 }

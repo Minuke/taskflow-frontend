@@ -30,6 +30,8 @@ export class TaskList {
   protected readonly deletingTask = signal<Task | null>(null);
   protected readonly currentPage = signal(1);
 
+  protected readonly actionError = signal<string | null>(null);
+
   protected readonly hasActiveFilters = computed(
     () =>
       this.filtersStore.searchTerm().trim().length > 0 ||
@@ -107,8 +109,6 @@ export class TaskList {
   });
 
   constructor() {
-    this.tasksStore.load();
-
     effect(() => {
       this.filtersStore.searchTerm();
       this.filtersStore.statusFilter();
@@ -122,11 +122,16 @@ export class TaskList {
   }
 
   protected onRetry(): void {
-    this.tasksStore.load();
+    this.tasksStore.reload();
   }
 
-  protected onCompleteRequested(taskId: number): void {
-    this.tasksStore.complete(taskId);
+  protected async onCompleteRequested(taskId: number): Promise<void> {
+    this.actionError.set(null);
+    try {
+      await this.tasksStore.complete(taskId);
+    } catch {
+      this.actionError.set('No se ha podido completar la tarea. Inténtalo de nuevo más tarde.');
+    }
   }
 
   protected resetFilters(): void {
@@ -141,9 +146,14 @@ export class TaskList {
     this.deletingTask.set(null);
   }
 
-  protected onDeleteConfirmed(taskId: number): void {
-    this.tasksStore.delete(taskId);
+  protected async onDeleteConfirmed(taskId: number): Promise<void> {
     this.deletingTask.set(null);
+    this.actionError.set(null);
+    try {
+      await this.tasksStore.delete(taskId);
+    } catch {
+      this.actionError.set('No se ha podido eliminar la tarea. Inténtalo de nuevo más tarde.');
+    }
   }
 
   protected onPageChanged(page: number): void {

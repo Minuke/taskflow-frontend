@@ -1,9 +1,16 @@
-@if (task(); as t) {
+@if (taskResource.hasValue()) {
   <div class="form-panel card">
     <button type="button" class="form-panel-back" (click)="goBack()">← Volver atrás</button>
     <h2>Editar tarea</h2>
-    <app-task-form [task]="t" (saved)="onSaved()" (cancelled)="onCancelled()"></app-task-form>
+    <app-task-form [task]="taskResource.value()" (saved)="onSaved()" (cancelled)="onCancelled()"></app-task-form>
+  </div>
+} @else if (notFound()) {
+  <p class="empty-state">Esta tarea no existe o no tienes acceso a ella.</p>
+} @else if (taskResource.error()) {
+  <div class="error-state">
+    <p>No se ha podido cargar la tarea. Inténtalo de nuevo.</p>
+    <button type="button" (click)="taskResource.reload()">Reintentar</button>
   </div>
 } @else {
-  <p class="empty-state">Esta tarea no existe o no tienes acceso a ella.</p>
+  <app-skeleton-list [rows]="3"></app-skeleton-list>
 }

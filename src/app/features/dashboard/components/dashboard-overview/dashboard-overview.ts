@@ -41,11 +41,7 @@ export class DashboardOverview {
     return count;
   });
 
-  constructor() {
-    this.tasksStore.load();
-  }
-
   protected onRetry(): void {
-    this.tasksStore.load();
+    this.tasksStore.reload();
   }
 }

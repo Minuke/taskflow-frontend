@@ -1,82 +1,84 @@
-import { computed, inject, Service, signal } from '@angular/core';
-import type { Priority } from '@core/models/priority.enum';
+import { httpResource } from '@angular/common/http';
+import { computed, inject, Service } from '@angular/core';
 import type { Task } from '@core/models/task.model';
+import type { TaskPage } from '@core/models/task-page.model';
+import type { TaskPayload } from '@core/models/task-payload.model';
 import { AuthStore } from '@core/services/auth-store';
-import { createLoadableState } from '@core/utils/loadable-state.util';
+import { CategoriesStore } from '@core/services/categories-store';
+import { TasksApi } from '@core/services/tasks-api';
+import { environment } from '@env/environment';
 
-export interface TaskInput {
-  title: string;
-  description: string | null;
-  priority: Priority;
-  estimatedHours: number;
-  completed: boolean;
-  dueDate: string | null;
-  image: string | null;
-  categoryId: number | null;
-}
+// TEMPORAL (hasta C5/C6): el listado, el dashboard y el detalle de categoría siguen
+// filtrando en memoria, así que se carga la primera página con el máximo que admite el backend.
+const BRIDGE_PAGE_SIZE = 100;
 
 @Service()
 export class TasksStore {
   private readonly authStore = inject(AuthStore);
-  private readonly tasks = signal<Task[]>([]);
-  private nextId = 1;
+  private readonly categoriesStore = inject(CategoriesStore);
+  private readonly tasksApi = inject(TasksApi);
 
-  private readonly loadable = createLoadableState(
-    'No se han podido cargar las tareas. Inténtalo de nuevo.',
+  // Lectura reactiva: solo se pide con sesión iniciada. El backend ya filtra por usuario.
+  private readonly tasksResource = httpResource<TaskPage>(() =>
+    this.authStore.isAuthenticated()
+      ? { url: `${environment.apiUrl}/tasks`, params: { page_size: BRIDGE_PAGE_SIZE } }
+      : undefined,
   );
-  readonly isLoading = this.loadable.isLoading;
-  readonly error = this.loadable.error;
 
-  readonly userTasks = computed(() => {
-    const userId = this.authStore.user()?.id;
-    if (!userId) {
-      return [];
-    }
-    return this.tasks().filter((task) => task.userId === userId);
-  });
+  readonly userTasks = computed(() =>
+    this.tasksResource.hasValue() ? this.tasksResource.value().items : [],
+  );
 
-  load(options?: { forceError?: boolean }): void {
-    this.loadable.load(options);
+  // Skeleton solo en la carga inicial: durante un reload se mantiene la lista visible.
+  readonly isLoading = computed(() => this.tasksResource.status() === 'loading');
+
+  readonly error = computed(() =>
+    this.tasksResource.status() === 'error'
+      ? 'No se han podido cargar las tareas. Inténtalo de nuevo.'
+      : null,
+  );
+
+  reload(): void {
+    this.tasksResource.reload();
   }
 
-  create(input: TaskInput): void {
-    const userId = this.authStore.user()?.id;
-    if (!userId) {
-      throw new Error('NOT_AUTHENTICATED');
-    }
-
-    const newTask: Task = {
-      id: this.nextId++,
-      ...input,
-      userId,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.tasks.update((list) => [...list, newTask]);
+  async create(payload: TaskPayload): Promise<Task> {
+    const task = await this.tasksApi.create(payload);
+    this.reloadAfterChange();
+    return task;
   }
 
-  update(id: number, input: TaskInput): void {
-    this.tasks.update((list) =>
-      list.map((task) =>
-        task.id === id ? { ...task, ...input, updatedAt: new Date().toISOString() } : task,
-      ),
-    );
+  async update(id: number, payload: TaskPayload): Promise<Task> {
+    const task = await this.tasksApi.update(id, payload);
+    this.reloadAfterChange();
+    return task;
   }
 
-  delete(id: number): void {
-    this.tasks.update((list) => list.filter((task) => task.id !== id));
+  async complete(id: number): Promise<void> {
+    await this.tasksApi.complete(id);
+    this.tasksResource.reload();
   }
 
-  complete(id: number): void {
-    this.tasks.update((list) =>
-      list.map((task) =>
-        task.id === id ? { ...task, completed: true, updatedAt: new Date().toISOString() } : task,
-      ),
-    );
+  async delete(id: number): Promise<void> {
+    await this.tasksApi.delete(id);
+    this.reloadAfterChange();
   }
 
-  taskById(id: number): Task | undefined {
-    return this.userTasks().find((task) => task.id === id);
+  async uploadImage(id: number, file: File): Promise<Task> {
+    const task = await this.tasksApi.uploadImage(id, file);
+    this.tasksResource.reload();
+    return task;
+  }
+
+  async removeImage(id: number): Promise<Task> {
+    const task = await this.tasksApi.deleteImage(id);
+    this.tasksResource.reload();
+    return task;
+  }
+
+  // Crear, editar (la categoría puede cambiar) y borrar alteran el taskCount de las categorías.
+  private reloadAfterChange(): void {
+    this.tasksResource.reload();
+    this.categoriesStore.reload();
   }
 }
