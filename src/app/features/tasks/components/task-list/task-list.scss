@@ -10,3 +10,11 @@
     grid-template-columns: 280px 1fr;
   }
 }
+
+.tasks-main {
+  transition: opacity 0.15s ease;
+}
+
+.tasks-main-loading {
+  opacity: 0.6;
+}

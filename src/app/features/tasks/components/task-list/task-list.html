@@ -21,36 +21,39 @@
     </app-task-filters-panel>
   </aside>
 
-  <div class="tasks-main">
+  <div class="tasks-main" [class.tasks-main-loading]="tasksResource.isLoading()">
     @if (actionError(); as message) {
-  <p class="form-error">{{ message }}</p>
-}
-    @if (tasksStore.isLoading()) {
-      <app-skeleton-list [rows]="5"></app-skeleton-list>
-    } @else if (tasksStore.error(); as error) {
+      <p class="form-error">{{ message }}</p>
+    }
+
+    @if (tasksResource.error()) {
       <div class="error-state">
-        <p>{{ error }}</p>
+        <p>No se han podido cargar las tareas. Inténtalo de nuevo.</p>
         <button type="button" (click)="onRetry()">Reintentar</button>
       </div>
-    } @else if (filteredTasks().length === 0) {
-      <p class="empty-state">
-        @if (tasksStore.userTasks().length === 0) {
-          Todavía no tienes tareas. Crea la primera con el botón "Crear tarea".
-        } @else {
-          Ningún resultado coincide con la búsqueda o los filtros aplicados.
-        }
-      </p>
+    } @else if (visiblePage(); as page) {
+      @if (page.items.length === 0) {
+        <p class="empty-state">
+          @if (hasActiveFilters()) {
+            Ningún resultado coincide con la búsqueda o los filtros aplicados.
+          } @else {
+            Todavía no tienes tareas. Crea la primera con el botón "Crear tarea".
+          }
+        </p>
+      } @else {
+        <app-task-results-list
+          [tasks]="page.items"
+          [categories]="categoriesStore.userCategories()"
+          [totalItems]="page.total"
+          [pageSize]="pageSize"
+          [currentPage]="currentPage()"
+          (completeRequested)="onCompleteRequested($event)"
+          (deleteRequested)="onDeleteRequested($event)"
+          (pageChanged)="onPageChanged($event)">
+        </app-task-results-list>
+      }
     } @else {
-      <app-task-results-list
-        [tasks]="paginatedTasks()"
-        [categories]="categoriesStore.userCategories()"
-        [totalItems]="totalFilteredTasks()"
-        [pageSize]="pageSize"
-        [currentPage]="currentPage()"
-        (completeRequested)="onCompleteRequested($event)"
-        (deleteRequested)="onDeleteRequested($event)"
-        (pageChanged)="onPageChanged($event)">
-      </app-task-results-list>
+      <app-skeleton-list [rows]="5"></app-skeleton-list>
     }
   </div>
 </div>
