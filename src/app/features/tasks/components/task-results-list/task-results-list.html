@@ -6,7 +6,7 @@
       <div class="task-list-item-content">
         <h4>{{ task.title }}</h4>
         <p>
-          {{ categoryNameFor(task.categoryId) }} · {{ task.priority | priorityLabel }} ·
+          {{ task.categoryId | categoryName: categories() }} · {{ task.priority | priorityLabel }} ·
           {{ task.completed ? 'Completada' : 'Pendiente' }}
         </p>
         @if (task.dueDate && !task.completed) {

@@ -1,7 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
-import { Priority } from '@core/models/priority.enum';
-import { TasksStore } from '@core/services/tasks-store';
-import { isDueToday } from '@core/utils/task-date.utils';
+import { Component, input } from '@angular/core';
+import type { DashboardStats } from '@core/models/dashboard-stats.model';
 
 @Component({
   selector: 'app-dashboard-summary',
@@ -10,25 +8,5 @@ import { isDueToday } from '@core/utils/task-date.utils';
   styleUrl: './dashboard-summary.scss',
 })
 export class DashboardSummary {
-  private readonly tasksStore = inject(TasksStore);
-
-  protected readonly total = computed(() => this.tasksStore.userTasks().length);
-
-  protected readonly completed = computed(
-    () => this.tasksStore.userTasks().filter((task) => task.completed).length,
-  );
-
-  protected readonly pending = computed(
-    () => this.tasksStore.userTasks().filter((task) => !task.completed).length,
-  );
-
-  protected readonly highPriorityCount = computed(
-    () => this.tasksStore.userTasks().filter((task) => task.priority === Priority.High).length,
-  );
-
-  protected readonly dueToday = computed(
-    () =>
-      this.tasksStore.userTasks().filter((task) => !task.completed && isDueToday(task.dueDate))
-        .length,
-  );
+  readonly stats = input.required<DashboardStats>();
 }

@@ -4,7 +4,7 @@
     <button type="button" class="form-panel-back" (click)="goBack()">← Volver atrás</button>
     <h2>{{ t.title }}</h2>
     <p class="detail-meta">
-      {{ categoryName() }} · {{ t.priority | priorityLabel }} · {{ t.completed ? 'Completada' : 'Pendiente' }}
+      {{ t.categoryId | categoryName: categoriesStore.userCategories() }} · {{ t.priority | priorityLabel }} · {{ t.completed ? 'Completada' : 'Pendiente' }}
       @if (t.priority === Priority.High && !t.completed) {
         · <span class="priority-badge">⭐ Prioritaria</span>
       }

@@ -1,19 +1,16 @@
 <section class="dashboard-section">
   <h3>Tareas prioritarias</h3>
-  @if (priorityTasks().length === 0) {
-    <p class="empty-state">No tienes tareas de prioridad alta pendientes.</p>
-  } @else {
-    <ul class="dashboard-task-list">
-      @for (task of priorityTasks(); track task.id) {
-        <li>
-          <a class="task-mini-card card card-compact" [routerLink]="['/tasks', task.id]" [queryParams]="{ returnTo: '/dashboard' }">
-            <span class="dashboard-task-title">{{ task.title }}</span>
-            <span class="dashboard-task-meta">
-              {{ categoryNameFor(task.categoryId) }} · {{ task.priority | priorityLabel }}
-            </span>
-          </a>
-        </li>
-      }
-    </ul>
-  }
+  <ul class="dashboard-task-list">
+    @for (task of tasks(); track task.id) {
+      <li>
+        <a class="task-mini-card card card-compact" [routerLink]="['/tasks', task.id]"
+          [queryParams]="{ returnTo: '/dashboard' }">
+          <span class="dashboard-task-title">{{ task.title }}</span>
+          <span class="dashboard-task-meta">
+            {{ task.categoryId | categoryName: categories() }} · {{ task.priority | priorityLabel }}
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
 </section>

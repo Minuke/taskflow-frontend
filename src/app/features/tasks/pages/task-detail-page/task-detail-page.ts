@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Priority } from '@core/models/priority.enum';
 import type { Task } from '@core/models/task.model';
+import { CategoryNamePipe } from '@core/pipes/category-name-pipe';
 import { FriendlyDatePipe } from '@core/pipes/friendly-date.pipe';
 import { PriorityLabelPipe } from '@core/pipes/priority-label.pipe';
 import { CategoriesStore } from '@core/services/categories-store';
@@ -16,7 +17,14 @@ import { SkeletonList } from '@shared/components/skeleton-list/skeleton-list';
 
 @Component({
   selector: 'app-task-detail-page',
-  imports: [RouterLink, PriorityLabelPipe, FriendlyDatePipe, ConfirmDialog, SkeletonList],
+  imports: [
+    RouterLink,
+    PriorityLabelPipe,
+    FriendlyDatePipe,
+    ConfirmDialog,
+    SkeletonList,
+    CategoryNamePipe,
+  ],
   templateUrl: './task-detail-page.html',
   styleUrl: './task-detail-page.scss',
 })
@@ -27,7 +35,7 @@ export class TaskDetailPage {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly tasksStore = inject(TasksStore);
-  private readonly categoriesStore = inject(CategoriesStore);
+  protected readonly categoriesStore = inject(CategoriesStore);
 
   protected readonly Priority = Priority;
   protected readonly showDeleteConfirm = signal(false);
@@ -39,17 +47,6 @@ export class TaskDetailPage {
 
   protected readonly notFound = computed(() => hasHttpStatus(this.taskResource.error(), 404));
   protected readonly effectiveReturnTo = computed(() => this.returnTo() ?? '/tasks');
-
-  protected readonly categoryName = computed(() => {
-    const categoryId = this.taskResource.hasValue() ? this.taskResource.value().categoryId : null;
-    if (categoryId === null) {
-      return 'Sin categoría';
-    }
-    return (
-      this.categoriesStore.userCategories().find((c) => c.id === categoryId)?.name ??
-      'Sin categoría'
-    );
-  });
 
   protected readonly imageUrl = computed(() => {
     const image = this.taskResource.hasValue() ? this.taskResource.value().image : null;

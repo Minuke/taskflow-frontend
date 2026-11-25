@@ -3,30 +3,35 @@
     <h2>Dashboard</h2>
     <p>Resumen de tu actividad en TaskFlow.</p>
   </div>
-  @if (!tasksStore.isLoading() && tasksStore.userTasks().length > 0) {
+  @if ((dashboard()?.summary.total ?? 0) > 0) {
     <a routerLink="/tasks" class="btn">Ver todas las tareas</a>
   }
 </div>
 
-@if (tasksStore.isLoading()) {
-  <app-skeleton-list [rows]="3"></app-skeleton-list>
-} @else if (tasksStore.error(); as error) {
+@if (dashboardResource.error()) {
   <div class="error-state">
-    <p>{{ error }}</p>
+    <p>No se ha podido cargar el dashboard. Inténtalo de nuevo.</p>
     <button type="button" (click)="onRetry()">Reintentar</button>
   </div>
-} @else if (tasksStore.userTasks().length === 0) {
-  <app-dashboard-empty-state></app-dashboard-empty-state>
+} @else if (dashboard(); as data) {
+  @if (data.summary.total === 0) {
+    <app-dashboard-empty-state></app-dashboard-empty-state>
+  } @else {
+    <app-dashboard-summary [stats]="data.summary"></app-dashboard-summary>
+    <div class="dashboard-columns" [class.dashboard-columns-2]="visibleColumnsCount() === 2"
+      [class.dashboard-columns-3]="visibleColumnsCount() === 3">
+      @if (hasUpcoming()) {
+        <app-upcoming-tasks [tasks]="data.upcoming" [categories]="categoriesStore.userCategories()">
+        </app-upcoming-tasks>
+      }
+      @if (hasPriority()) {
+        <app-priority-tasks [tasks]="data.priority" [categories]="categoriesStore.userCategories()">
+        </app-priority-tasks>
+      }
+      <app-recent-tasks [tasks]="data.recent" [categories]="categoriesStore.userCategories()">
+      </app-recent-tasks>
+    </div>
+  }
 } @else {
-  <app-dashboard-summary></app-dashboard-summary>
-  <div class="dashboard-columns" [class.dashboard-columns-2]="visibleColumnsCount() === 2"
-    [class.dashboard-columns-3]="visibleColumnsCount() === 3">
-    @if (hasUpcoming()) {
-      <app-upcoming-tasks></app-upcoming-tasks>
-    }
-    @if (hasPriority()) {
-      <app-priority-tasks></app-priority-tasks>
-    }
-    <app-recent-tasks></app-recent-tasks>
-  </div>
+  <app-skeleton-list [rows]="3"></app-skeleton-list>
 }
