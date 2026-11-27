@@ -1,156 +1,108 @@
 # TaskFlow — Frontend
 
-TaskFlow es una aplicación web de gestión personal de tareas. Permite a cada usuario registrarse, iniciar sesión y organizar sus propias tareas mediante categorías, con búsqueda, filtros combinables, ordenación, paginación y un dashboard con el resumen de su actividad.
+Aplicación web de gestión de tareas construida con **Angular 22** (zoneless, standalone, Signals y Signal Forms).
 
-Este repositorio contiene **exclusivamente el frontend**, construido con Angular 22. En esta fase (Fase A del proyecto) toda la persistencia es simulada en memoria (con respaldo en `localStorage` para las preferencias de filtros) — no existe backend real todavía. Esa parte llega en fases posteriores del proyecto.
+- Backend: `taskflow-backend` (FastAPI) → http://localhost:8000/docs
 
-## Estado actual
+| Dashboard | Lista de tareas | Formulario |
+|---|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Tareas](docs/screenshots/tasks.png) | ![Formulario](docs/screenshots/task-form.png) |
 
-✅ **Fase A completa** — demo visual funcional de principio a fin, sin backend real:
+## Funcionalidades
 
-- Registro, login y logout simulados, con guard de rutas privadas.
-- CRUD completo de categorías y tareas.
-- Búsqueda, filtros combinables, ordenación y paginación de tareas, con persistencia de la configuración del usuario en `localStorage`.
-- Dashboard con resumen, tareas próximas, prioritarias y recientes.
-- Estados de carga, vacío y error en todos los listados.
-- Diseño responsive (mobile-first) con transiciones de navegación.
-- Formateo y linting automatizado con Biome + Husky, y análisis de calidad con SonarQube.
+- Registro, login, logout y **restauración de sesión** al recargar.
+- Tareas: crear, editar, borrar, imagen, prioridad, fecha límite, horas estimadas.
+- Categorías con CRUD.
+- Filtros, orden y paginación **en servidor** (los filtros se recuerdan en `localStorage`).
+- Dashboard con contadores del backend.
+- Errores de validación del servidor mostrados **campo a campo**, toasts globales y aviso de sesión expirada.
+- View Transitions entre páginas.
 
-## Stack técnico
+## Stack
 
-- **Angular 22** — standalone components, sin `NgModule`, **zoneless** (sin `zone.js`).
-- **Signal Forms** (`@angular/forms/signals`) para todos los formularios de la aplicación.
-- **Signals** como único mecanismo de estado — sin `RxJS` para estado de UI (sí se usa `toSignal()` puntualmente para interoperar con el Router).
-- **SCSS** con arquitectura 7+1 (`abstracts`, `base`, `components`, `layout`, `pages`, `themes`, `vendors`).
-- **Biome** como formateador y linter (sustituye a ESLint + Prettier), con Husky + lint-staged en el pre-commit.
-- **SonarQube** (vía Docker Compose) para análisis de calidad de código en local.
+| Área | Tecnología |
+|---|---|
+| Framework | Angular 22 (zoneless, standalone) |
+| Estado | Signals, `linkedSignal` |
+| Formularios | Signal Forms (`form`, `[formField]`, `submit`) |
+| Lecturas HTTP | `httpResource()` |
+| Escrituras HTTP | `HttpClient` + `firstValueFrom` |
+| Calidad | Biome, Husky + lint-staged, SonarQube |
+
+## Arranque rápido (menos de 10 minutos)
+
+Necesitas el backend en marcha: sigue su README (base de datos, `.env`, `alembic upgrade head`, `python -m uvicorn app.main:app --reload`).
+
+```bash
+git clone <url-frontend> taskflow-frontend
+cd taskflow-frontend
+npm install
+npm start
+```
+
+Abre http://localhost:4200 y crea una cuenta desde **Registro**.
+
+Notas:
+- Usa `localhost` (no `127.0.0.1`) para que la cookie de refresh y CORS funcionen.
+- El backend debe tener `CORS_ORIGINS=http://localhost:4200`.
+- Si cambias el puerto o la URL del backend, ajústalo en la configuración de la URL base de la API del proyecto.
+
+## Scripts
+
+| Comando | Acción |
+|---|---|
+| `npm start` | Servidor de desarrollo |
+| `npm run build` | Build de producción |
+| `npm test` | Tests unitarios |
+| `npx biome check .` | Lint y formato |
 
 ## Arquitectura
 
 ```
 src/app/
-├── core/          # Modelos, stores, guards, utilidades y pipes transversales.
-│   ├── models/    # Interfaces y enums de dominio (Task, Category, User, Priority...).
-│   ├── services/  # Signal Stores (@Service()): AuthStore, TasksStore, CategoriesStore, TaskFiltersStore.
-│   ├── guards/    # authGuard.
-│   ├── pipes/     # priorityLabel, friendlyDate.
-│   └── utils/     # Funciones puras: fechas, prioridad, estado de carga simulado.
-├── features/      # Una carpeta por dominio funcional. Cada feature es una isla:
-│   │                nunca importa de otra feature.
-│   ├── auth/
-│   ├── tasks/
-│   ├── categories/
-│   └── dashboard/
-│       ├── pages/       # Una Page por ruta. Sin lógica ni inyección de servicios.
-│       └── components/  # Componentes "inteligentes" y presentacionales de la feature.
-└── shared/
-    └── components/  # Componentes puramente presentacionales, reutilizables entre features
-                       # (ConfirmDialog, Pagination, SkeletonList, Navigation).
+├── core/
+│   ├── services/       # *-api (HTTP) y *-store (estado): auth, categories, tasks, notifications
+│   ├── interceptors/   # auth-interceptor (Bearer + refresh)
+│   ├── pipes/          # category-name
+│   └── utils/          # http-error, form-errors, http-params, media-url
+├── shared/components/  # toast-container, etc.
+└── pages/ y components/  # una carpeta por componente
 ```
 
-**Patrón Page → Component:** cada ruta apunta a una Page cuyo único trabajo es componer el layout. Toda la lógica (stores, formularios, estado local) vive en componentes dentro de `features/*/components/`. Por ejemplo, `TasksPage` no inyecta nada — solo renderiza `<app-task-list>`, que sí orquesta filtros, paginación y CRUD.
+Patrón: `*-api` habla con HTTP; `*-store` expone signals y coordina; los componentes solo consumen el store.
 
-**Alias de rutas** (`tsconfig.json`): `@core/*`, `@features/*`, `@shared/*`.
+## Decisiones técnicas
 
-## Decisiones técnicas relevantes
+| Decisión | Motivo |
+|---|---|
+| `httpResource()` para lecturas, `HttpClient` para escrituras | `httpResource` es reactivo y solo cubre lecturas; las mutaciones necesitan control explícito |
+| Access token solo en memoria | No es accesible desde `localStorage`; menor superficie XSS |
+| Refresh en cookie httpOnly + interceptor | Renovación transparente; **single-flight** para que varias peticiones 401 no rompan la rotación |
+| `provideAppInitializer` restaura sesión | El usuario sigue logueado tras recargar sin parpadeos |
+| Filtros y paginación en servidor | Escala con muchos datos y evita cargar todo |
+| Signal Forms | API actual de formularios basada en signals; errores del servidor se asignan al campo con `fieldTree` |
+| Errores centralizados (`http-error.util`) | Un único sitio traduce errores HTTP a mensajes y campos |
+| Imágenes servidas por el backend (`media-url.util`) | El front solo construye la URL; no gestiona almacenamiento |
+| Sin `any`, sin genéricos propios, sin código duplicado | Mantenibilidad y legibilidad |
+| `import type` para tipos | Regla de Biome (`useImportType`) |
 
-- **Zoneless por defecto**: Angular 22 ya no depende de `zone.js`; la detección de cambios se basa enteramente en signals.
-- **`@Service()` en vez de `@Injectable({ providedIn: 'root' })`**: es el decorador por defecto que genera `ng generate service` en Angular 22 — equivalente, pero fuerza el uso de `inject()` en vez de inyección por constructor.
-- **Stores por dominio, no un único store global**: `TasksStore`, `CategoriesStore` y `AuthStore` viven en `core/services/` porque varias features necesitan leerlos de forma cruzada (p. ej. `CategoryList` necesita `TasksStore` para contar tareas por categoría). El estado de **UI** (filtros, paginación, edición en curso) vive en el componente o en un store dedicado (`TaskFiltersStore`), nunca mezclado con los datos de dominio.
-- **Persistencia de filtros con `localStorage`**: `TaskFiltersStore` guarda automáticamente cualquier cambio de filtro/orden y lo recupera al recargar la página. Es un patrón legítimo para preferencias de interfaz (no para datos sensibles).
-- **Reset CSS portable + defaults del proyecto separados**: `base/_reset.scss` es un reset moderno reutilizable en cualquier proyecto (sin colores ni tokens); `base/_defaults.scss` contiene los estilos específicos de TaskFlow (tipografía, botones, colores) que si se reutiliza el reset en otro proyecto no haría falta arrastrar.
-- **`withComponentInputBinding()`**: los parámetros de ruta (`:id`) y los query params (`?categoryId=`, `?returnTo=`) se reciben directamente como `input()` en los componentes enrutados, sin `ActivatedRoute`/`snapshot` manual.
-- **Navegación "volver atrás" con `returnTo`**: al ver el detalle de una tarea desde el Dashboard, desde `/tasks` o desde el detalle de una categoría, las acciones de editar/completar/eliminar devuelven al usuario exactamente al punto de partida (vía query param `returnTo`), no siempre a `/tasks`.
-- **`View Transitions API`** (`withViewTransitions()`): transición suave entre rutas, con soporte de `prefers-reduced-motion`.
-- **Tarjetas completas clicables** (patrón *stretched link*): un `<a>` absoluto cubre toda la card con `z-index` inferior al de los botones de acción, evitando anidar interactivos dentro de un `<a>`.
+## Calidad
 
-## Modelo de dominio
+- Biome (lint + formato) y Husky/lint-staged en pre-commit.
+- SonarQube para análisis estático.
+- Los `.spec.ts` no se modifican sin acuerdo previo.
 
-- **User**: `id`, `name`, `email`, `createdAt`, `updatedAt` (la contraseña nunca se expone fuera de `AuthStore`).
-- **Category**: `id`, `name`, `description`, `userId`, `createdAt`, `updatedAt`.
-- **Task**: `id`, `title`, `description`, `priority` (`low` | `medium` | `high`), `estimatedHours`, `completed`, `dueDate`, `image`, `categoryId`, `userId`, `createdAt`, `updatedAt`.
+## Limitaciones conocidas
 
-Cada usuario solo ve sus propias tareas y categorías — el filtrado por `userId` ocurre de forma centralizada en los `computed()` `userTasks`/`userCategories` de cada store, nunca de forma ad-hoc en los componentes.
+- `debounced()` es una API experimental de Angular 22.
+- Los filtros guardados en `localStorage` no son por usuario.
+- No hay toasts de éxito (solo de error).
+- El desplegable nativo `<select>` puede verse mal posicionado en algunas versiones de Chrome (bug del navegador; correcto en Firefox).
 
-## Cómo ejecutar el proyecto en local
+## Roadmap
 
-### Requisitos
-
-- Node.js 20.19+ o 22.12+
-- Angular CLI 22
-
-### Instalación
-
-```bash
-npm install
-```
-
-### Arrancar en desarrollo
-
-```bash
-npm start
-```
-
-Abre `http://localhost:4200`. Usuario de prueba ya disponible sin necesidad de registro:
-
-- **Email:** `admin@taskflow.dev`
-- **Contraseña:** `Admin1234`
-
-### Build de producción
-
-```bash
-npm run build
-```
-
-### Calidad de código
-
-```bash
-npm run check       # Biome: formatea y lintea src/ con autofix
-npm run check:ci     # Biome en modo CI (sin escribir, con reporter para GitHub Actions)
-npm run sonar        # Análisis con SonarQube (requiere el servidor local corriendo, ver abajo)
-```
-
-Husky ejecuta `lint-staged` automáticamente en cada commit, aplicando `biome check --write` solo a los archivos modificados.
-
-### SonarQube en local (opcional)
-
-```bash
-docker compose -f docker-compose.sonar.yml up -d
-```
-
-Espera a que arranque (`docker compose -f docker-compose.sonar.yml logs -f sonarqube`) y entra en `http://localhost:9000`. Necesitas un archivo `.env` (no versionado) con `SONAR_TOKEN=<tu-token>` — usa `.env.example` como plantilla.
-
-## Funcionalidades implementadas
-
-### Autenticación
-- Registro con validación (nombre, email, contraseña, confirmación coincidente).
-- Login con feedback de error genérico (no revela si falla el email o la contraseña).
-- Logout con confirmación (`ConfirmDialog` reutilizable en toda la app).
-- Guard de rutas privadas (`authGuard`).
-
-### Tareas
-- Crear (en página propia `/tasks/new`, con opción de preseleccionar categoría vía query param), editar (`/tasks/:id/edit`), ver detalle (`/tasks/:id`), completar y eliminar (con confirmación).
-- Validaciones: título obligatorio (3-80 caracteres), horas estimadas no negativas, fecha límite no anterior a hoy, descripción hasta 500 caracteres.
-- Imagen opcional (preview local con `FileReader`, sin subida a servidor todavía).
-- Búsqueda por título/descripción, filtros combinables (estado, prioridad, categoría, fecha), ordenación con desempate automático por prioridad, paginación (10 por página).
-- Filtros persistidos en `localStorage`, con feedback visual de filtro activo.
-- Tareas de prioridad Alta muestran una insignia ⭐ mientras están pendientes.
-
-### Categorías
-- CRUD completo, en páginas propias para crear/editar.
-- Detalle con las tareas asociadas (como chips clicables) y botón para crear una tarea ya vinculada a esa categoría.
-- Al eliminar una categoría, las tareas asociadas quedan sin categoría (nunca se eliminan).
-
-### Dashboard
-- Resumen: total, completadas, pendientes, prioritarias (prioridad Alta), vencen hoy.
-- Tres columnas (Próximas, Prioritarias, Recientes) que se ocultan y redistribuyen el espacio automáticamente si no tienen contenido.
-- Estado vacío con llamada a la acción para crear la primera tarea.
-
-### Estados transversales
-- `loading` (skeleton), `success`, `empty` y `error` (con reintento) en todos los listados, simulando latencia de red para no tener que cambiar el patrón de consumo cuando llegue el backend real.
-
-## Próximos pasos
-
-- **Fase B**: backend con FastAPI + PostgreSQL + SQLAlchemy + Alembic.
-- **Fase C**: integración real frontend-backend (JWT, refresh tokens, subida de imágenes).
-- **Fase D**: dockerización de ambas piezas.
+- [ ] Fase D: Docker Compose con backend y base de datos.
+- [ ] Toasts de éxito.
+- [ ] Filtros guardados por usuario.
+- [ ] Tests e2e del flujo completo.
+- [ ] Mensajes de error traducidos desde el backend.
