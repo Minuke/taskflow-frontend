@@ -2,3 +2,4 @@
 <main class="app-main">
   <router-outlet></router-outlet>
 </main>
+<app-toast-container [toasts]="notifications.toasts()" (dismissed)="notifications.dismiss($event)"></app-toast-container>
