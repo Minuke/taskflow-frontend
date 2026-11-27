@@ -1,0 +1,8 @@
+<div class="toasts">
+  @for (toast of toasts(); track toast.id) {
+    <div class="toast" role="alert">
+      <p class="toast__message">{{ toast.message }}</p>
+      <button type="button" class="toast__close" aria-label="Cerrar aviso" (click)="dismissed.emit(toast.id)">×</button>
+    </div>
+  }
+</div>

@@ -10,7 +10,12 @@ import {
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '@core/services/auth-store';
-import { hasHttpStatus } from '@core/utils/http-error.util';
+import {
+  type FieldServerError,
+  mapSubmitError,
+  toFieldServerError,
+} from '@core/utils/form-errors.util';
+import { describeHttpError, hasHttpStatus } from '@core/utils/http-error.util';
 
 interface RegisterFormModel {
   name: string;
@@ -72,15 +77,31 @@ export class RegisterForm {
       try {
         await this.authStore.register({ name, email, password, confirmPassword });
       } catch (error) {
-        this.errorMessage.set(
-          hasHttpStatus(error, 409)
-            ? 'Ese email ya está registrado.'
-            : 'No se ha podido crear la cuenta. Inténtalo de nuevo más tarde.',
-        );
-        return;
+        return this.toSubmitErrors(error);
       }
 
       await this.router.navigate(['/dashboard']);
+      return undefined;
     });
+  }
+
+  private toSubmitErrors(error: unknown): FieldServerError[] {
+    if (hasHttpStatus(error, 409)) {
+      const message = describeHttpError(error, 'Ese email ya está registrado.');
+      return [toFieldServerError(this.registerForm.email, message)];
+    }
+
+    const mapping = mapSubmitError(
+      error,
+      {
+        name: this.registerForm.name,
+        email: this.registerForm.email,
+        password: this.registerForm.password,
+        confirmPassword: this.registerForm.confirmPassword,
+      },
+      'No se ha podido crear la cuenta. Inténtalo de nuevo más tarde.',
+    );
+    this.errorMessage.set(mapping.formMessage);
+    return mapping.fieldErrors;
   }
 }

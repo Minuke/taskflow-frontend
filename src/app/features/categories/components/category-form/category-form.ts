@@ -3,6 +3,7 @@ import { FormField, form, maxLength, minLength, required, submit } from '@angula
 import type { Category } from '@core/models/category.model';
 import type { CategoryPayload } from '@core/models/category-payload.model';
 import { CategoriesStore } from '@core/services/categories-store';
+import { mapSubmitError } from '@core/utils/form-errors.util';
 
 interface CategoryFormModel {
   name: string;
@@ -62,14 +63,18 @@ export class CategoryForm {
           this.model.set({ name: '', description: '' });
           this.categoryForm().reset();
         }
-      } catch {
-        this.errorMessage.set(
+      } catch (error) {
+        const mapping = mapSubmitError(
+          error,
+          { name: this.categoryForm.name, description: this.categoryForm.description },
           'No se ha podido guardar la categoría. Inténtalo de nuevo más tarde.',
         );
-        return;
+        this.errorMessage.set(mapping.formMessage);
+        return mapping.fieldErrors;
       }
 
       this.saved.emit();
+      return undefined;
     });
   }
 }

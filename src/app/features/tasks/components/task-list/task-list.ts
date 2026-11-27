@@ -13,8 +13,10 @@ import type { Task } from '@core/models/task.model';
 import type { TaskPage } from '@core/models/task-page.model';
 import { TaskStatus } from '@core/models/task-status.enum';
 import { CategoriesStore } from '@core/services/categories-store';
+import { NotificationsStore } from '@core/services/notifications-store';
 import { TaskFiltersStore } from '@core/services/task-filters-store';
 import { TasksStore } from '@core/services/tasks-store';
+import { describeHttpError } from '@core/utils/http-error.util';
 import { createHttpParams } from '@core/utils/http-params.util';
 import { environment } from '@env/environment';
 import { TaskFiltersPanel } from '@features/tasks/components/task-filters-panel/task-filters-panel';
@@ -35,10 +37,10 @@ export class TaskList {
   private readonly tasksStore = inject(TasksStore);
   protected readonly categoriesStore = inject(CategoriesStore);
   protected readonly filtersStore = inject(TaskFiltersStore);
+  private readonly notifications = inject(NotificationsStore);
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly deletingTask = signal<Task | null>(null);
-  protected readonly actionError = signal<string | null>(null);
 
   // EXPERIMENTAL (Angular 22). Si cambia o prefieres no usarlo, sustitúyelo por
   // this.filtersStore.searchTerm() en filterParams (la búsqueda saldrá en cada tecla).
@@ -121,7 +123,6 @@ export class TaskList {
   }
 
   protected onDeleteRequested(task: Task): void {
-    this.actionError.set(null);
     this.deletingTask.set(task);
   }
 
@@ -130,23 +131,31 @@ export class TaskList {
   }
 
   protected async onCompleteRequested(taskId: number): Promise<void> {
-    this.actionError.set(null);
     try {
       await this.tasksStore.complete(taskId);
       this.tasksResource.reload();
-    } catch {
-      this.actionError.set('No se ha podido completar la tarea. Inténtalo de nuevo más tarde.');
+    } catch (error) {
+      this.notifications.error(
+        describeHttpError(
+          error,
+          'No se ha podido completar la tarea. Inténtalo de nuevo más tarde.',
+        ),
+      );
     }
   }
 
   protected async onDeleteConfirmed(taskId: number): Promise<void> {
     this.deletingTask.set(null);
-    this.actionError.set(null);
     try {
       await this.tasksStore.delete(taskId);
       this.tasksResource.reload();
-    } catch {
-      this.actionError.set('No se ha podido eliminar la tarea. Inténtalo de nuevo más tarde.');
+    } catch (error) {
+      this.notifications.error(
+        describeHttpError(
+          error,
+          'No se ha podido eliminar la tarea. Inténtalo de nuevo más tarde.',
+        ),
+      );
     }
   }
 }

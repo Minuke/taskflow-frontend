@@ -2,7 +2,12 @@ import type { HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '@core/services/auth-store';
-import { hasHttpStatus } from '@core/utils/http-error.util';
+import { NotificationsStore } from '@core/services/notifications-store';
+import {
+  hasHttpStatus,
+  SESSION_EXPIRED_MESSAGE,
+  SessionExpiredError,
+} from '@core/utils/http-error.util';
 import { environment } from '@env/environment';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 
@@ -33,6 +38,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const authStore = inject(AuthStore);
   const router = inject(Router);
+  const notifications = inject(NotificationsStore);
   const sentToken = authStore.accessToken();
 
   return next(withApiOptions(req, sentToken)).pipe(
@@ -44,8 +50,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       return from(authStore.refreshSession(sentToken)).pipe(
         switchMap((newToken) => {
           if (newToken === null) {
+            if (sentToken !== null) {
+              notifications.error(SESSION_EXPIRED_MESSAGE);
+            }
             router.navigate(['/login']);
-            return throwError(() => error);
+            return throwError(() => new SessionExpiredError());
           }
           // Un único reintento: si vuelve a fallar con 401, el error llega tal cual al llamador.
           return next(withApiOptions(req, newToken));

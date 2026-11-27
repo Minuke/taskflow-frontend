@@ -34,14 +34,11 @@ export class AuthStore {
     this.token.set(response.access_token);
   }
 
+  // Si el servidor falla, la sesión se mantiene: la cookie de refresh seguiría vigente y
+  // restauraría la sesión al recargar. El llamador debe avisar al usuario.
   async logout(): Promise<void> {
-    try {
-      await this.authApi.logout();
-    } catch {
-      // Cierre "best effort": si el servidor no responde, la sesión local se cierra igualmente.
-    } finally {
-      this.token.set(null);
-    }
+    await this.authApi.logout();
+    this.token.set(null);
   }
 
   // Se ejecuta una vez al arrancar la app: si hay cookie de refresh válida, recupera la sesión.

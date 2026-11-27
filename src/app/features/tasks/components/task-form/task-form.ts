@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import {
   disabled,
+  type FieldTree,
   FormField,
   form,
   maxLength,
@@ -15,6 +16,8 @@ import type { Task } from '@core/models/task.model';
 import type { TaskPayload } from '@core/models/task-payload.model';
 import { CategoriesStore } from '@core/services/categories-store';
 import { TasksStore } from '@core/services/tasks-store';
+import { mapSubmitError } from '@core/utils/form-errors.util';
+import { describeHttpError } from '@core/utils/http-error.util';
 import { mediaUrl } from '@core/utils/media-url.util';
 import { todayIsoDate } from '@core/utils/task-date.utils';
 
@@ -167,18 +170,24 @@ export class TaskForm {
         } else {
           await this.tasksStore.update(taskId, payload);
         }
-      } catch {
-        this.errorMessage.set('No se ha podido guardar la tarea. Inténtalo de nuevo más tarde.');
-        return;
+      } catch (error) {
+        const mapping = mapSubmitError(
+          error,
+          this.serverErrorFields(),
+          'No se ha podido guardar la tarea. Inténtalo de nuevo más tarde.',
+        );
+        this.errorMessage.set(mapping.formMessage);
+        return mapping.fieldErrors;
       }
 
       try {
         await this.syncImage(taskId);
-      } catch {
+      } catch (error) {
+        const reason = describeHttpError(error, 'Inténtalo de nuevo.');
         this.errorMessage.set(
-          'La tarea se ha guardado, pero no se ha podido actualizar la imagen. Inténtalo de nuevo.',
+          `La tarea se ha guardado, pero la imagen no se ha actualizado. ${reason}`,
         );
-        return;
+        return undefined;
       }
 
       if (this.task() === null) {
@@ -188,7 +197,20 @@ export class TaskForm {
         this.resetImageState();
       }
       this.saved.emit();
+      return undefined;
     });
+  }
+
+  private serverErrorFields(): Record<string, FieldTree<unknown>> {
+    const fields = {
+      title: this.taskForm.title,
+      description: this.taskForm.description,
+      priority: this.taskForm.priority,
+      estimatedHours: this.taskForm.estimatedHours,
+      dueDate: this.taskForm.dueDate,
+      categoryId: this.taskForm.categoryId,
+    };
+    return fields;
   }
 
   private async syncImage(taskId: number): Promise<void> {

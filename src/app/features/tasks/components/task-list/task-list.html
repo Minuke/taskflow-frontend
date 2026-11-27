@@ -22,10 +22,6 @@
   </aside>
 
   <div class="tasks-main" [class.tasks-main-loading]="tasksResource.isLoading()">
-    @if (actionError(); as message) {
-      <p class="form-error">{{ message }}</p>
-    }
-
     @if (tasksResource.error()) {
       <div class="error-state">
         <p>No se han podido cargar las tareas. Inténtalo de nuevo.</p>

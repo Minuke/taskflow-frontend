@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthStore } from '@core/services/auth-store';
+import { NotificationsStore } from '@core/services/notifications-store';
+import { describeHttpError } from '@core/utils/http-error.util';
 import { ConfirmDialog } from '@shared/components/confirm-dialog/confirm-dialog';
 
 @Component({
@@ -15,6 +17,7 @@ export class Navigation {
 
   protected readonly isMenuOpen = signal(false);
   protected readonly showLogoutConfirm = signal(false);
+  private readonly notifications = inject(NotificationsStore);
 
   protected toggleMenu(): void {
     this.isMenuOpen.update((open) => !open);
@@ -35,7 +38,14 @@ export class Navigation {
 
   protected async onLogoutConfirmed(): Promise<void> {
     this.showLogoutConfirm.set(false);
-    await this.authStore.logout();
+    try {
+      await this.authStore.logout();
+    } catch (error) {
+      this.notifications.error(
+        describeHttpError(error, 'No se ha podido cerrar la sesión. Inténtalo de nuevo.'),
+      );
+      return;
+    }
     await this.router.navigate(['/login']);
   }
 }

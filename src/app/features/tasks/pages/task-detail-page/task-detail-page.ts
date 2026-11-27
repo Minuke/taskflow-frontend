@@ -8,8 +8,9 @@ import { CategoryNamePipe } from '@core/pipes/category-name-pipe';
 import { FriendlyDatePipe } from '@core/pipes/friendly-date.pipe';
 import { PriorityLabelPipe } from '@core/pipes/priority-label.pipe';
 import { CategoriesStore } from '@core/services/categories-store';
+import { NotificationsStore } from '@core/services/notifications-store';
 import { TasksStore } from '@core/services/tasks-store';
-import { hasHttpStatus } from '@core/utils/http-error.util';
+import { describeHttpError, hasHttpStatus } from '@core/utils/http-error.util';
 import { mediaUrl } from '@core/utils/media-url.util';
 import { environment } from '@env/environment';
 import { ConfirmDialog } from '@shared/components/confirm-dialog/confirm-dialog';
@@ -36,10 +37,10 @@ export class TaskDetailPage {
   private readonly router = inject(Router);
   private readonly tasksStore = inject(TasksStore);
   protected readonly categoriesStore = inject(CategoriesStore);
+  private readonly notifications = inject(NotificationsStore);
 
   protected readonly Priority = Priority;
   protected readonly showDeleteConfirm = signal(false);
-  protected readonly actionError = signal<string | null>(null);
 
   protected readonly taskResource = httpResource<Task>(
     () => `${environment.apiUrl}/tasks/${this.id()}`,
@@ -58,7 +59,6 @@ export class TaskDetailPage {
   }
 
   protected onDeleteRequested(): void {
-    this.actionError.set(null);
     this.showDeleteConfirm.set(true);
   }
 
@@ -70,19 +70,28 @@ export class TaskDetailPage {
     this.showDeleteConfirm.set(false);
     try {
       await this.tasksStore.delete(Number(this.id()));
-    } catch {
-      this.actionError.set('No se ha podido eliminar la tarea. Inténtalo de nuevo más tarde.');
+    } catch (error) {
+      this.notifications.error(
+        describeHttpError(
+          error,
+          'No se ha podido eliminar la tarea. Inténtalo de nuevo más tarde.',
+        ),
+      );
       return;
     }
     await this.router.navigateByUrl(this.effectiveReturnTo());
   }
 
   protected async onComplete(): Promise<void> {
-    this.actionError.set(null);
     try {
       await this.tasksStore.complete(Number(this.id()));
-    } catch {
-      this.actionError.set('No se ha podido completar la tarea. Inténtalo de nuevo más tarde.');
+    } catch (error) {
+      this.notifications.error(
+        describeHttpError(
+          error,
+          'No se ha podido completar la tarea. Inténtalo de nuevo más tarde.',
+        ),
+      );
       return;
     }
     await this.router.navigateByUrl(this.effectiveReturnTo());
