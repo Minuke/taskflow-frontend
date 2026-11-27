@@ -76,10 +76,14 @@ export class TaskList {
     computation: () => 1,
   });
 
-  protected readonly tasksResource = httpResource<TaskPage>(() => ({
-    url: `${environment.apiUrl}/tasks`,
-    params: this.filterParams().set('page', this.currentPage()).set('page_size', PAGE_SIZE),
-  }));
+  protected readonly tasksResource = httpResource<TaskPage>(() =>
+    this.filtersStore.isReady()
+      ? {
+          url: `${environment.apiUrl}/tasks`,
+          params: this.filterParams().set('page', this.currentPage()).set('page_size', PAGE_SIZE),
+        }
+      : undefined,
+  );
 
   // httpResource vacía su valor mientras carga una petición nueva: se conserva el último
   // resultado para que la lista no desaparezca al cambiar de página o de filtro.

@@ -1,8 +1,10 @@
-import { effect, Service, signal } from '@angular/core';
+import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { DueFilter } from '@core/models/due-filter.enum';
 import type { Priority } from '@core/models/priority.enum';
 import { TaskStatus } from '@core/models/task-status.enum';
+import { AuthStore } from '@core/services/auth-store';
 
+// ── CONSERVA LO TUYO en este bloque (tipos, interface y DEFAULTS) ──
 export type TaskSortField = 'title' | 'priority' | 'dueDate' | 'createdAt' | 'updatedAt';
 export type SortDirection = 'asc' | 'desc';
 
@@ -16,10 +18,6 @@ interface PersistedTaskFilters {
   sortDirection: SortDirection;
 }
 
-const STORAGE_KEY = 'taskflow.task-filters';
-
-// Todos los filtros arrancan neutros ("Todas"). El orden por defecto (modificación
-// descendente) no es un "filtro" en sí, así que no se ve afectado por esta regla.
 const DEFAULTS: PersistedTaskFilters = {
   searchTerm: '',
   statusFilter: TaskStatus.All,
@@ -29,25 +27,56 @@ const DEFAULTS: PersistedTaskFilters = {
   sortField: 'updatedAt',
   sortDirection: 'desc',
 };
+// ── A partir de aquí, el código es nuevo ──
+
+const STORAGE_KEY_PREFIX = 'taskflow.task-filters.';
+// Clave anterior (global, sin usuario). Se elimina porque no se sabe a quién pertenecía.
+const LEGACY_STORAGE_KEY = 'taskflow.task-filters';
+
+function storageKeyFor(userId: number): string {
+  return `${STORAGE_KEY_PREFIX}${userId}`;
+}
 
 @Service()
 export class TaskFiltersStore {
-  private readonly persisted = this.loadFromStorage();
+  private readonly authStore = inject(AuthStore);
 
-  readonly searchTerm = signal(this.persisted.searchTerm);
-  readonly statusFilter = signal(this.persisted.statusFilter);
-  readonly priorityFilter = signal(this.persisted.priorityFilter);
-  readonly categoryFilter = signal(this.persisted.categoryFilter);
-  readonly dueFilter = signal(this.persisted.dueFilter);
-  readonly sortField = signal(this.persisted.sortField);
-  readonly sortDirection = signal(this.persisted.sortDirection);
+  private readonly userId = computed(() => this.authStore.user()?.id ?? null);
+
+  // Usuario para el que ya se han cargado los filtros en los signals.
+  private readonly loadedFor = signal<number | null>(null);
+
+  // true cuando los signals contienen los filtros del usuario actual.
+  readonly isReady = computed(() => {
+    const userId = this.userId();
+    return userId !== null && this.loadedFor() === userId;
+  });
+
+  readonly searchTerm = signal(DEFAULTS.searchTerm);
+  readonly statusFilter = signal(DEFAULTS.statusFilter);
+  readonly priorityFilter = signal(DEFAULTS.priorityFilter);
+  readonly categoryFilter = signal(DEFAULTS.categoryFilter);
+  readonly dueFilter = signal(DEFAULTS.dueFilter);
+  readonly sortField = signal(DEFAULTS.sortField);
+  readonly sortDirection = signal(DEFAULTS.sortDirection);
 
   constructor() {
-    // Cada cambio en cualquier signal se persiste automáticamente. Al ser un
-    // servicio root-provided, este estado ya sobrevive la navegación entre
-    // rutas por sí solo; guardarlo en localStorage añade que también
-    // sobreviva a recargar la página o cerrar el navegador.
+    this.removeLegacyKey();
+
+    // 1) Al cambiar el usuario (login, restauración de sesión, logout): carga sus filtros,
+    //    o los valores por defecto si no hay usuario. Escribe signals, así que no rastrea nada más.
     effect(() => {
+      const userId = this.userId();
+      untracked(() => {
+        this.apply(userId === null ? DEFAULTS : this.loadFromStorage(userId));
+        this.loadedFor.set(userId);
+      });
+    });
+
+    // 2) Cada cambio de filtros se guarda, pero solo cuando los signals ya son del usuario actual.
+    //    Sin esa comprobación, al cambiar de A a B se podrían guardar filtros de A bajo la clave de B.
+    effect(() => {
+      const userId = this.userId();
       const snapshot: PersistedTaskFilters = {
         searchTerm: this.searchTerm(),
         statusFilter: this.statusFilter(),
@@ -57,34 +86,50 @@ export class TaskFiltersStore {
         sortField: this.sortField(),
         sortDirection: this.sortDirection(),
       };
+
+      if (userId === null || this.loadedFor() !== userId) {
+        return;
+      }
+
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        localStorage.setItem(storageKeyFor(userId), JSON.stringify(snapshot));
       } catch {
-        // localStorage puede fallar (modo privado, cuota llena...). No es crítico: se
-        // pierde la persistencia, pero la app sigue funcionando con el estado en memoria.
+        // localStorage puede fallar (modo privado, cuota llena...). No es crítico.
       }
     });
   }
 
   reset(): void {
-    this.searchTerm.set(DEFAULTS.searchTerm);
-    this.statusFilter.set(DEFAULTS.statusFilter);
-    this.priorityFilter.set(DEFAULTS.priorityFilter);
-    this.categoryFilter.set(DEFAULTS.categoryFilter);
-    this.dueFilter.set(DEFAULTS.dueFilter);
-    this.sortField.set(DEFAULTS.sortField);
-    this.sortDirection.set(DEFAULTS.sortDirection);
+    this.apply(DEFAULTS);
   }
 
-  private loadFromStorage(): PersistedTaskFilters {
+  private apply(filters: PersistedTaskFilters): void {
+    this.searchTerm.set(filters.searchTerm);
+    this.statusFilter.set(filters.statusFilter);
+    this.priorityFilter.set(filters.priorityFilter);
+    this.categoryFilter.set(filters.categoryFilter);
+    this.dueFilter.set(filters.dueFilter);
+    this.sortField.set(filters.sortField);
+    this.sortDirection.set(filters.sortDirection);
+  }
+
+  private loadFromStorage(userId: number): PersistedTaskFilters {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(storageKeyFor(userId));
       if (!raw) {
         return DEFAULTS;
       }
       return { ...DEFAULTS, ...JSON.parse(raw) };
     } catch {
       return DEFAULTS;
+    }
+  }
+
+  private removeLegacyKey(): void {
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // Sin acceso a localStorage no hay nada que limpiar.
     }
   }
 }
