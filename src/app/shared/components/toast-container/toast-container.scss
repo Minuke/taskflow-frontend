@@ -31,6 +31,10 @@
   box-shadow: var(--shadow-md);
 }
 
+.toast--success {
+  border-color: var(--color-success);
+}
+
 .toast__message {
   font-size: 0.9rem;
 }

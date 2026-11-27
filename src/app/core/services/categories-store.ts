@@ -4,12 +4,14 @@ import type { CategoryListItem } from '@core/models/category-list-item.model';
 import type { CategoryPayload } from '@core/models/category-payload.model';
 import { AuthStore } from '@core/services/auth-store';
 import { CategoriesApi } from '@core/services/categories-api';
+import { NotificationsStore } from '@core/services/notifications-store';
 import { environment } from '@env/environment';
 
 @Service()
 export class CategoriesStore {
   private readonly authStore = inject(AuthStore);
   private readonly categoriesApi = inject(CategoriesApi);
+  private readonly notifications = inject(NotificationsStore);
 
   // Lectura reactiva: solo se pide con sesión iniciada. El backend ya devuelve únicamente
   // las categorías del usuario autenticado.
@@ -37,15 +39,18 @@ export class CategoriesStore {
   async create(payload: CategoryPayload): Promise<void> {
     await this.categoriesApi.create(payload);
     this.categoriesResource.reload();
+    this.notifications.success('Categoría creada correctamente.');
   }
 
   async update(id: number, payload: CategoryPayload): Promise<void> {
     await this.categoriesApi.update(id, payload);
     this.categoriesResource.reload();
+    this.notifications.success('Categoría actualizada correctamente.');
   }
 
   async delete(id: number): Promise<void> {
     await this.categoriesApi.delete(id);
     this.categoriesResource.reload();
+    this.notifications.success('Categoría eliminada correctamente.');
   }
 }
