@@ -4,7 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Priority } from '@core/models/priority.enum';
 import type { Task } from '@core/models/task.model';
-import { CategoryNamePipe } from '@core/pipes/category-name-pipe';
+import { CategoryNamePipe } from '@core/pipes/category-name.pipe';
 import { FriendlyDatePipe } from '@core/pipes/friendly-date.pipe';
 import { PriorityLabelPipe } from '@core/pipes/priority-label.pipe';
 import { CategoriesStore } from '@core/services/categories-store';

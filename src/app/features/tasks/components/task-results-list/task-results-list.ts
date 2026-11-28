@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { Category } from '@core/models/category.model';
 import { Priority } from '@core/models/priority.enum';
 import type { Task } from '@core/models/task.model';
-import { CategoryNamePipe } from '@core/pipes/category-name-pipe';
+import { CategoryNamePipe } from '@core/pipes/category-name.pipe';
 import { FriendlyDatePipe } from '@core/pipes/friendly-date.pipe';
 import { PriorityLabelPipe } from '@core/pipes/priority-label.pipe';
 import { isOverdue } from '@core/utils/task-date.utils';

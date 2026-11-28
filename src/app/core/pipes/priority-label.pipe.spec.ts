@@ -1,8 +1,14 @@
-import { PriorityLabelPipe } from './priority-label-pipe';
+import { Priority } from '@core/models/priority.enum';
+import { PriorityLabelPipe } from './priority-label.pipe';
 
 describe('PriorityLabelPipe', () => {
-  it('create an instance', () => {
-    const pipe = new PriorityLabelPipe();
-    expect(pipe).toBeTruthy();
+  const pipe = new PriorityLabelPipe();
+
+  it.each([
+    [Priority.Low, 'Baja'],
+    [Priority.Medium, 'Media'],
+    [Priority.High, 'Alta'],
+  ])('traduce %s como "%s"', (priority, label) => {
+    expect(pipe.transform(priority)).toBe(label);
   });
 });
