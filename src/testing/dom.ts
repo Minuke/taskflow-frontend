@@ -40,3 +40,55 @@ export async function clickButton(
   button.click();
   await fixture.whenStable();
 }
+
+// Espera a que Angular y las promesas pendientes (por ejemplo, un envío de formulario) terminen.
+export async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  await fixture.whenStable();
+  await new Promise<void>((resolve) => setTimeout(resolve));
+  await fixture.whenStable();
+}
+
+function requireElement<T extends Element>(
+  fixture: ComponentFixture<unknown>,
+  selector: string,
+): T {
+  const element = queryOne<T>(fixture, selector);
+  if (!element) {
+    throw new Error(`No existe ningún elemento que coincida con "${selector}".`);
+  }
+  return element;
+}
+
+// Escribe en un campo como lo haría el usuario (evento "input").
+export async function typeInto(
+  fixture: ComponentFixture<unknown>,
+  selector: string,
+  value: string,
+): Promise<void> {
+  const field = requireElement<HTMLInputElement | HTMLTextAreaElement>(fixture, selector);
+  field.value = value;
+  field.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+}
+
+// Sale de un campo (evento "blur"): Signal Forms lo marca como "tocado".
+export async function blurField(
+  fixture: ComponentFixture<unknown>,
+  selector: string,
+): Promise<void> {
+  requireElement(fixture, selector).dispatchEvent(new Event('blur'));
+  await fixture.whenStable();
+}
+
+export async function submitForm(
+  fixture: ComponentFixture<unknown>,
+  selector = 'form',
+): Promise<void> {
+  requireElement(fixture, selector).dispatchEvent(new Event('submit', { cancelable: true }));
+  await settle(fixture);
+}
+
+// Mensajes de error de formulario visibles (<p class="form-error">).
+export function formErrors(fixture: ComponentFixture<unknown>): string[] {
+  return queryAll(fixture, '.form-error').map(textOf);
+}

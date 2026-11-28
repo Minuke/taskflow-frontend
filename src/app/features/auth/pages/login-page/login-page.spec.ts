@@ -1,21 +1,19 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthStore } from '@core/services/auth-store';
+import { queryOne, textOf } from '../../../../../testing/dom';
 import { LoginPage } from './login-page';
 
 describe('LoginPage', () => {
-  let component: LoginPage;
   let fixture: ComponentFixture<LoginPage>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [LoginPage],
-    }).compileComponents();
-
+    TestBed.configureTestingModule({ providers: [{ provide: AuthStore, useValue: {} }] });
     fixture = TestBed.createComponent(LoginPage);
-    component = fixture.componentInstance;
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('muestra el título y el formulario de login', () => {
+    expect(textOf(queryOne(fixture, 'h2'))).toBe('Iniciar sesión');
+    expect(queryOne(fixture, 'app-login-form form')).not.toBeNull();
   });
 });
