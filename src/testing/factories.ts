@@ -1,5 +1,6 @@
 import type { Category } from '@core/models/category.model';
 import type { CategoryListItem } from '@core/models/category-list-item.model';
+import type { DashboardStats } from '@core/models/dashboard-stats.model';
 import { Priority } from '@core/models/priority.enum';
 import type { Task } from '@core/models/task.model';
 import type { User } from '@core/models/user.model';
@@ -48,4 +49,8 @@ export function buildUser(overrides: Partial<User> = {}): User {
     updatedAt: TIMESTAMP,
     ...overrides,
   };
+}
+
+export function buildDashboardStats(overrides: Partial<DashboardStats> = {}): DashboardStats {
+  return { total: 10, completed: 4, pending: 6, highPriorityCount: 2, dueToday: 1, ...overrides };
 }

@@ -81,7 +81,13 @@
           "options": {
             "providersFile": "src/testing/test-providers.ts",
             "coverageInclude": ["src/app/**/*.ts"],
-            "coverageExclude": ["src/app/**/*.spec.ts"],
+            "coverageExclude": ["src/app/**/*.spec.ts", "src/app/**/*.enum.ts"],
+            "coverageThresholds": {
+              "statements": 90,
+              "branches": 90,
+              "functions": 90,
+              "lines": 90
+            },
             "coverageReporters": ["text-summary", "html", "lcovonly"]
           }
         }
