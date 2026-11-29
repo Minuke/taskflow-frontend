@@ -93,7 +93,6 @@ Patrón: `*-api` habla con HTTP; `*-store` expone signals y coordina; los compon
 - **Tests unitarios con Vitest** (`@angular/build:unit-test`, jsdom): 571 tests, cobertura de sentencias ≈ 99,8 %. Umbral mínimo del 90 % configurado en `angular.json` (`coverageThresholds`); los `*.spec.ts` y `*.enum.ts` se excluyen de la cobertura.
 - Soporte de tests común en `src/testing/` (factorías, helpers de DOM, proveedores).
 - Los `.spec.ts` no se modifican sin acuerdo previo.
-- Sin tests e2e (se descartó Playwright): los flujos se cubren con tests unitarios y el test de integración del backend.
 
 ## Limitaciones conocidas
 
