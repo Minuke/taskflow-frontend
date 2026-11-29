@@ -92,3 +92,17 @@ export async function submitForm(
 export function formErrors(fixture: ComponentFixture<unknown>): string[] {
   return queryAll(fixture, '.form-error').map(textOf);
 }
+
+// Elige una opción de un <select> como lo haría el usuario: un navegador real dispara "input" y
+// después "change" (Signal Forms escucha el primero; los (change) de plantilla, el segundo).
+export async function selectOption(
+  fixture: ComponentFixture<unknown>,
+  selector: string,
+  value: string,
+): Promise<void> {
+  const select = requireElement<HTMLSelectElement>(fixture, selector);
+  select.value = value;
+  select.dispatchEvent(new Event('input'));
+  select.dispatchEvent(new Event('change'));
+  await fixture.whenStable();
+}
